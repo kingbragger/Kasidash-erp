@@ -59,7 +59,7 @@ router.post('/runs', authenticate, requirePermission('payroll.runs.create'), asy
         end_date: payload.endDate,
         pay_date: payload.payDate,
         status: 'draft',
-        created_by: req.user.id,
+        created_by: req.employeeId,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })

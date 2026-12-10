@@ -15,8 +15,10 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Missing SUPABASE_URL or SUPABASE_ANON_KEY environment variables');
 }
 
-// Client-side (anon key) - used for user-scoped operations where RLS applies
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+// Backend client - uses service role key when available (bypasses RLS;
+   // backend's requirePermission/requirePlatformOwner middleware enforces access control).
+   // Falls back to anon key when service role key is not configured.
+export const supabase = createClient(supabaseUrl, supabaseServiceRoleKey || supabaseAnonKey, {
   auth: {
     persistSession: false,
     autoRefreshToken: false,

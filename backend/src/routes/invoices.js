@@ -150,7 +150,7 @@ router.post('/', authenticate, requirePermission('invoices.create'), async (req,
         payment_terms: payload.paymentTerms,
         due_date: payload.dueDate || null,
         notes: payload.notes || null,
-        created_by: req.user.id,
+        created_by: req.employeeId,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })

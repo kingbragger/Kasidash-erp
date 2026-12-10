@@ -152,7 +152,7 @@ router.post('/', authenticate, requirePermission('quotes.create'), async (req, r
         valid_until: payload.validUntil || null,
         payment_terms: payload.paymentTerms,
         notes: payload.notes,
-        created_by: req.user.id,
+        created_by: req.employeeId,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })

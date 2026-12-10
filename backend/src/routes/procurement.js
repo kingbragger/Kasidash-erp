@@ -134,7 +134,7 @@ router.post('/purchase-orders', authenticate, requirePermission('procurement.pos
         total,
         expected_date: payload.expectedDate || null,
         notes: payload.notes || null,
-        created_by: req.user.id,
+        created_by: req.employeeId,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })

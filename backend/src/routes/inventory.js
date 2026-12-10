@@ -146,7 +146,7 @@ router.post('/movements', authenticate, requirePermission('inventory.movements.c
         reference: payload.reference || null,
         notes: payload.notes || null,
         to_warehouse_id: payload.toWarehouseId || null,
-        created_by: req.user.id,
+        created_by: req.employeeId,
         created_at: new Date().toISOString(),
       })
       .select()

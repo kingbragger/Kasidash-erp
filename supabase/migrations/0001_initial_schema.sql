@@ -1,13 +1,13 @@
 -- =============================================================================
-# KasiDash Enterprise ERP - Database Schema
-# Supabase PostgreSQL
-#
-# Apply this migration to your Supabase project via the SQL Editor or
-# the Supabase CLI:
-#   supabase db push
-#
-# Owner: KasiDash & BuildForge (Pty) Ltd
-# =============================================================================
+--  KasiDash Enterprise ERP - Database Schema
+--  Supabase PostgreSQL
+-- 
+--  Apply this migration to your Supabase project via the SQL Editor or
+--  the Supabase CLI:
+--    supabase db push
+-- 
+--  Owner: KasiDash & BuildForge (Pty) Ltd
+--  =============================================================================
 
 -- Enable extensions
 create extension if not exists pgcrypto;
@@ -272,6 +272,18 @@ create table if not exists public.opportunities (
 );
 
 -- -----------------------------------------------------------------------------
+-- warehouses
+-- -----------------------------------------------------------------------------
+create table if not exists public.warehouses (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  name text not null,
+  location text,
+  manager_id uuid references public.employees(id) on delete set null,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
 -- products
 -- -----------------------------------------------------------------------------
 create table if not exists public.products (
@@ -480,17 +492,7 @@ create table if not exists public.company_subscriptions (
 );
 
 -- -----------------------------------------------------------------------------
--- warehouses
--- -----------------------------------------------------------------------------
-create table if not exists public.warehouses (
-  id uuid primary key default gen_random_uuid(),
-  company_id uuid not null references public.companies(id) on delete cascade,
-  name text not null,
-  location text,
-  manager_id uuid references public.employees(id) on delete set null,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
+;
 
 -- -----------------------------------------------------------------------------
 -- stock_levels
@@ -772,6 +774,16 @@ create table if not exists public.announcement_acknowledgments (
 );
 
 -- -----------------------------------------------------------------------------
+-- document_categories
+-- -----------------------------------------------------------------------------
+create table if not exists public.document_categories (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  name text not null,
+  description text,
+  created_at timestamptz default now()
+);
+
 -- documents
 -- -----------------------------------------------------------------------------
 create table if not exists public.documents (
@@ -790,15 +802,7 @@ create table if not exists public.documents (
 );
 
 -- -----------------------------------------------------------------------------
--- document_categories
--- -----------------------------------------------------------------------------
-create table if not exists public.document_categories (
-  id uuid primary key default gen_random_uuid(),
-  company_id uuid not null references public.companies(id) on delete cascade,
-  name text not null,
-  description text,
-  created_at timestamptz default now()
-);
+;
 
 -- -----------------------------------------------------------------------------
 -- document_versions
@@ -980,6 +984,22 @@ create table if not exists public.work_centres (
 );
 
 -- -----------------------------------------------------------------------------
+-- suppliers
+-- -----------------------------------------------------------------------------
+create table if not exists public.suppliers (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  name text not null,
+  contact_person text,
+  email text,
+  phone text,
+  address text,
+  tax_number text,
+  payment_terms text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
 -- purchase_orders
 -- -----------------------------------------------------------------------------
 create table if not exists public.purchase_orders (
@@ -1011,21 +1031,7 @@ create table if not exists public.purchase_order_items (
 );
 
 -- -----------------------------------------------------------------------------
--- suppliers
--- -----------------------------------------------------------------------------
-create table if not exists public.suppliers (
-  id uuid primary key default gen_random_uuid(),
-  company_id uuid not null references public.companies(id) on delete cascade,
-  name text not null,
-  contact_person text,
-  email text,
-  phone text,
-  address text,
-  tax_number text,
-  payment_terms text,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
+;
 
 -- -----------------------------------------------------------------------------
 -- integrations
@@ -1180,7 +1186,7 @@ alter table public.workflow_executions enable row level security;
 -- Platform owner (super admin) bypass: full access to everything
 -- -----------------------------------------------------------------------------
 
-create policy if not exists platform_owner_all on public.companies
+create policy platform_owner_all on public.companies
   for all using (
     exists (
       select 1 from public.employees e
@@ -1194,7 +1200,7 @@ declare tbl text;
 begin
   for tbl in select tablename from pg_tables where schemaname='public' loop
     execute format($f$
-      create policy if not exists platform_owner_all_%I on public.%I
+      create policy platform_owner_all_%I on public.%I
         for all using (
           exists (
             select 1 from public.employees e
@@ -1215,37 +1221,40 @@ begin
   for tbl in select tablename from pg_tables where schemaname='public' loop
     -- skip tables already handled or without company_id
     if tbl in ('companies','permissions','subscription_plans','integrations') then continue; end if;
-    execute format($f$
-      create policy if not exists employee_company_access_%I on public.%I
-        for all using (
-          company_id in (
-            select e.company_id from public.employees e where e.user_id = auth.uid()
-          )
-        );
-    $f$, tbl, tbl);
+    -- only create company-scoped policy if table has company_id column
+    if exists (select 1 from information_schema.columns where table_name = tbl and column_name = 'company_id') then
+      execute format($f$
+        create policy employee_company_access_%I on public.%I
+          for all using (
+            company_id in (
+              select e.company_id from public.employees e where e.user_id = auth.uid()
+            )
+          );
+      $f$, tbl, tbl);
+    end if;
   end loop;
 end $$;
 
 -- Companies: employees can see their own company
-create policy if not exists employee_company_access_companies on public.companies
+create policy employee_company_access_companies on public.companies
   for select using (
     id in (select e.company_id from public.employees e where e.user_id = auth.uid())
   );
 
 -- Permissions: readable by all authenticated
-create policy if not exists permissions_read_all on public.permissions
+create policy permissions_read_all on public.permissions
   for select using (true);
 
 -- Subscription plans: readable by all authenticated
-create policy if not exists subscription_plans_read_all on public.subscription_plans
+create policy subscription_plans_read_all on public.subscription_plans
   for select using (true);
 
 -- Integrations: readable by all authenticated (secrets filtered in API)
-create policy if not exists integrations_read_all on public.integrations
+create policy integrations_read_all on public.integrations
   for select using (true);
 
 -- Verification badges public read (for verification portal) - non-sensitive only handled in API
-create policy if not exists verification_badges_read_all on public.verification_badges
+create policy verification_badges_read_all on public.verification_badges
   for select using (true);
 
 -- =============================================================================

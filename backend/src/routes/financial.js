@@ -132,7 +132,7 @@ router.post('/journal-entries', authenticate, requirePermission('financial.journ
         total_debit: totalDebit,
         total_credit: totalCredit,
         status: 'posted',
-        created_by: req.user.id,
+        created_by: req.employeeId,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })

@@ -20,6 +20,38 @@ export async function authenticate(req, res, next) {
 
     req.user = data.user;
     req.accessToken = token;
+
+    // Resolve company context for all authenticated requests (X-Company-Id header
+    // takes priority; otherwise derive from the user's primary company membership).
+    let companyId = req.headers['x-company-id'];
+    let employeeId = null;
+    if (!companyId) {
+      const { data: membership } = await supabase
+        .from('employee_company_memberships')
+        .select('company_id')
+        .eq('employee_id', req.user.id)
+        .eq('is_primary', true)
+        .single();
+      if (membership) companyId = membership.company_id;
+    }
+    // Resolve the employee primary key (used for created_by / updated_by fields)
+    const { data: empRecord } = await supabase
+      .from('employees')
+      .select('id')
+      .eq('user_id', req.user.id)
+      .single();
+    if (empRecord) employeeId = empRecord.id;
+    if (companyId) {
+      const { data: company } = await supabase
+        .from('companies')
+        .select('*')
+        .eq('id', companyId)
+        .single();
+      req.companyId = companyId;
+      req.company = company || null;
+    }
+    req.employeeId = employeeId;
+
     next();
   } catch (err) {
     return res.status(401).json({ error: 'Unauthorized - token verification failed' });

@@ -137,7 +137,7 @@ router.post('/production-orders', authenticate, requirePermission('manufacturing
         scheduled_end: payload.scheduledEnd || null,
         work_centre: payload.workCentre || null,
         notes: payload.notes || null,
-        created_by: req.user.id,
+        created_by: req.employeeId,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
