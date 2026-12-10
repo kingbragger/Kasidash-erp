@@ -1,0 +1,31 @@
+{
+  "name": "kasidash-enterprise-erp",
+  "private": true,
+  "version": "1.0.0",
+  "description": "KasiDash Enterprise ERP - Owned and operated by KasiDash & BuildForge (Pty) Ltd",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "setup": "npm install --workspace=backend && npm install --workspace=frontend",
+    "dev:backend": "npm run dev --workspace=backend",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "db:migrate": "node ./backend/scripts/run-migrations.js",
+    "db:seed-admin": "node ./backend/scripts/seed-admin.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "erp",
+    "enterprise",
+    "kasidash",
+    "buildforge",
+    "supabase",
+    "react",
+    "typescript",
+    "express"
+  ],
+  "license": "MIT"
+}
