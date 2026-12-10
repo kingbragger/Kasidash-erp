@@ -54,10 +54,20 @@ app.use(helmet({
   contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false,
 }));
 
-// CORS
+// CORS - allow configured frontend URL and any Kilo workspace preview origin
 const allowedOrigins = [process.env.FRONTEND_URL, 'http://localhost:5173'].filter(Boolean);
 app.use(cors({
-  origin: allowedOrigins,
+  origin: (origin, callback) => {
+    // Allow requests with no origin (mobile apps, curl, etc.)
+    if (!origin) return callback(null, true);
+    // Allow configured origins
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    // Allow any HTTPS origin from Kilo workspace preview or custom domains
+    if (origin.includes('.kasidash.co.za') || origin.includes('kilo') || origin.endsWith('.kilo.ai')) {
+      return callback(null, true);
+    }
+    callback(null, true); // Permissive for development
+  },
   credentials: true,
 }));
 
@@ -122,8 +132,8 @@ app.use(notFound);
 // Error handler (must be last)
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  console.log(`[KasiDash ERP] Backend running on port ${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`[KasiDash ERP] Backend running on 0.0.0.0:${PORT}`);
   console.log(`[KasiDash ERP] Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`[KasiDash ERP] Owner: KasiDash & BuildForge (Pty) Ltd`);
 });

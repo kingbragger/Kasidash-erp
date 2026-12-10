@@ -169,3 +169,68 @@ frontend/src/context/AuthContext.tsx auth state provider
 frontend/src/pages/*.tsx      page components
 frontend/src/lib/utils.ts     currency/date formatting
 ```
+
+## 11. Production Deployment
+
+### 11.1 Frontend — Netlify
+
+Deploy the frontend to Netlify:
+
+1. Push the `frontend/` directory to a Git repository
+2. Connect the repository to Netlify
+3. Configure build settings:
+   - Build command: `npm run build`
+   - Publish directory: `dist`
+   - Base directory: `frontend/`
+4. Add environment variables in Netlify Dashboard > Site settings > Environment variables:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+   - `VITE_API_URL` (your Azure backend URL)
+5. Deploy
+
+The `frontend/netlify.toml` handles SPA routing and API proxy configuration.
+
+### 11.2 Backend — Microsoft Azure
+
+Deploy the backend to Azure App Service (Linux):
+
+1. Push the `backend/` directory to a Git repository or Azure Git
+2. Create an Azure App Service (Linux, Node.js 20 LTS)
+3. Configure environment variables in Azure Portal > App Service > Configuration:
+   - `NODE_ENV=production`
+   - `PORT=5000`
+   - `FRONTEND_URL` (your Netlify URL)
+   - `APP_URL` (your Azure URL)
+   - `SUPABASE_URL`
+   - `SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `INITIAL_ADMIN_PASSWORD`
+   - `JWT_SECRET`
+   - `SESSION_SECRET`
+   - `ENCRYPTION_KEY`
+   - Plus optional integrations (WhatsApp, Free.ai, SMTP, Stripe, PayFast, S3)
+4. Set startup command: `npm start`
+5. Deploy and verify: `https://your-app.azurewebsites.net/health`
+
+See `backend/azure-deployment.yaml` for the full environment variable reference.
+
+### 11.3 Database — Supabase
+
+The database remains on Supabase. No changes needed — both Netlify and Azure connect to your existing Supabase project.
+
+### 11.4 Supabase Auth Redirect URLs
+
+In Supabase Dashboard > Authentication > URL Configuration, add:
+
+- **Site URL:** `https://your-netlify-site.netlify.app`
+- **Redirect URLs:** `https://your-netlify-site.netlify.app/`, `https://your-netlify-site.netlify.app/login`, `https://your-netlify-site.netlify.app/auth/callback`
+
+### 11.5 External Access (Development)
+
+For external access during development, both servers are bound to `0.0.0.0`:
+
+- Frontend: `http://10.0.0.1:5173` (network) or via localtunnel HTTPS
+- Backend: `http://10.0.0.1:5000` (network) or via localtunnel HTTPS
+
+To expose via HTTPS, use `npx localtunnel --port 5173` and `npx localtunnel --port 5000`.
+
