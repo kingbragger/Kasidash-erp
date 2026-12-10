@@ -5,6 +5,47 @@ const router = express.Router();
 
 // ---------------------------------------------------------------------------
 // Free.ai API call (server-side proxy - credentials never exposed to client)
+// Uses OpenAI-compatible /v1/chat/completions endpoint with model qwen7b
+// ---------------------------------------------------------------------------
+
+const FREE_AI_MODEL = 'qwen7b';
+
+async function freeAiChat(systemPrompt, userPrompt, temperature, maxTokens) {
+  const apiKey = process.env.FREE_AI_API_KEY;
+  const apiUrl = process.env.FREE_AI_API_URL || 'https://api.free.ai';
+
+  if (!apiKey) {
+    throw new Error('Free.ai API key not configured');
+  }
+
+  const response = await fetch(`${apiUrl}/v1/chat/completions`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: FREE_AI_MODEL,
+      messages: [
+        { role: 'system', content: systemPrompt || 'You are a helpful business assistant.' },
+        { role: 'user', content: userPrompt },
+      ],
+      temperature,
+      max_tokens: maxTokens,
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    throw new Error(`Free.ai API error: ${response.status} ${errText}`);
+  }
+
+  const data = await response.json();
+  return data.choices?.[0]?.message?.content || null;
+}
+
+// ---------------------------------------------------------------------------
+// AI: completion
 // ---------------------------------------------------------------------------
 
 router.post('/completion', authenticate, async (req, res) => {
@@ -12,39 +53,9 @@ router.post('/completion', authenticate, async (req, res) => {
     const { prompt, systemPrompt, temperature = 0.7, maxTokens = 1000 } = req.body || {};
     if (!prompt) return res.status(400).json({ error: 'prompt is required' });
 
-    const apiKey = process.env.FREE_AI_API_KEY;
-    const apiUrl = process.env.FREE_AI_API_URL || 'https://api.free.ai';
-
-    if (!apiKey) {
-      return res.status(501).json({
-        error: 'Free.ai API not configured',
-        hint: 'Set FREE_AI_API_KEY in your environment to enable AI features.',
-        fallback: null,
-      });
-    }
-
     try {
-      const response = await fetch(`${apiUrl}/v1/completions`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          prompt,
-          system_prompt: systemPrompt || 'You are a helpful business assistant.',
-          temperature,
-          max_tokens: maxTokens,
-        }),
-      });
-
-      if (!response.ok) {
-        const errText = await response.text().catch(() => '');
-        throw new Error(`Free.ai API error: ${response.status} ${errText}`);
-      }
-
-      const data = await response.json();
-      return res.json({ success: true, completion: data.completion || data.text || data, usage: data.usage });
+      const completion = await freeAiChat(systemPrompt, prompt, temperature, maxTokens);
+      return res.json({ success: true, completion, usage: null });
     } catch (fetchErr) {
       return res.status(502).json({ error: 'AI provider unavailable', detail: fetchErr.message });
     }
@@ -70,16 +81,12 @@ Customer: ${customerName || 'Valued Customer'}`;
 
     const prompt = `Customer message context:\n${messageContext}\n\nDraft a reply:`;
 
-    const { data } = await fetch(`${process.env.FREE_AI_API_URL || 'https://api.free.ai'}/v1/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${process.env.FREE_AI_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ prompt, system_prompt: systemPrompt, temperature: 0.5, max_tokens: 500 }),
-    }).then((r) => r.json());
-
-    return res.json({ success: true, draftReply: data.completion || data.text || data, requiresApproval: true });
+    try {
+      const draftReply = await freeAiChat(systemPrompt, prompt, 0.5, 500);
+      return res.json({ success: true, draftReply, requiresApproval: true });
+    } catch (fetchErr) {
+      return res.status(502).json({ error: 'AI provider unavailable', detail: fetchErr.message });
+    }
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Failed to generate reply' });
   }
@@ -94,21 +101,17 @@ router.post('/summarize-conversation', authenticate, async (req, res) => {
     const { conversationId } = req.body || {};
     if (!conversationId) return res.status(400).json({ error: 'conversationId is required' });
 
-    const { data: messages } = await fetch(`${process.env.FREE_AI_API_URL || 'https://api.free.ai'}/v1/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${process.env.FREE_AI_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        prompt: `Summarize the following WhatsApp conversation into key points, action items, and customer sentiment:\n\n[conversation: ${conversationId}]`,
-        system_prompt: 'You are an expert business analyst. Summarize conversations concisely.',
-        temperature: 0.3,
-        max_tokens: 400,
-      }),
-    }).then((r) => r.json());
-
-    return res.json({ success: true, summary: data.completion || data.text || data });
+    try {
+      const summary = await freeAiChat(
+        'You are an expert business analyst. Summarize conversations concisely.',
+        `Summarize the following WhatsApp conversation into key points, action items, and customer sentiment:\n\n[conversation: ${conversationId}]`,
+        0.3,
+        400
+      );
+      return res.json({ success: true, summary });
+    } catch (fetchErr) {
+      return res.status(502).json({ error: 'AI provider unavailable', detail: fetchErr.message });
+    }
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Failed to summarize conversation' });
   }
